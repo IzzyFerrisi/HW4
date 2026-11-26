@@ -18,6 +18,8 @@
 #include <string>
 #include <cstdlib>
 
+// CRINGE
+
 // ---------------------------------------------------------------------
 // Global named constants (provided in the template)
 // ---------------------------------------------------------------------
