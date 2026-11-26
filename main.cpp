@@ -1,8 +1,8 @@
 /*
- * Full Name:     [Your Name]
- * Student ID:    [Your NUID]
+ * Full Name:     Isabella Ferrisi
+ * Student ID:    002077163
  * Course:        EECE 2140 - Computing Fundamentals for Engineers
- * Section:       [Your Section]
+ * Section:       005
  * Semester:      Fall 2026
  * Assignment:    Homework 4 - Parking Garage
  * Compilation:   g++ -std=c++11 main.cpp -o main
@@ -94,9 +94,13 @@ public:
     // Ticket 101: in 8:05, out 10:40 (155 min)
 
 private:
-    // TODO A: Declare the private member variables that store a
-    //         Vehicle's state, and declare any private helper member
-    //         functions you add.
+    int ticketNumber;       // ticket number, 0 to MAX_TICKET
+    ClockTime entryTime;    // when the vehicle entered
+    ClockTime exitClock;    // when it left (same as entryTime until then)
+    bool parked;            // true until a successful checkOut
+    int minutesParked;      // 0 while parked; set by checkOut
+
+    void writeTime(std::ostream& outs, ClockTime t);
 };
 
 // ---------------------------------------------------------------------
@@ -123,8 +127,7 @@ public:
     // CHARGING_FEE_CENTS if the car is electric.
 
 private:
-    // TODO B: Declare the private member variables that Car adds to
-    //         Vehicle, and any private helper member functions you add.
+    bool electricCar; // true if car is electric
 };
 
 // ---------------------------------------------------------------------
@@ -145,8 +148,7 @@ public:
     // MOTORCYCLE_DAILY_MAX_CENTS.
 
 private:
-    // TODO C: Declare any private members that Motorcycle adds to
-    //         Vehicle (it may need none).
+    // nothing to add
 };
 
 // ---------------------------------------------------------------------
@@ -172,8 +174,7 @@ public:
     // for each further billed hour.
 
 private:
-    // TODO D: Declare the private member variables that Bicycle adds to
-    //         Vehicle, and any private helper member functions you add.
+    int rackNumber; // the rack number for the bicycle
 };
 
 // ---------------------------------------------------------------------
@@ -471,14 +472,16 @@ int main()
 
 // ---- ClockTime functions --------------------------------------------
 
-// TODO 1: makeTime
+// TODO 1: makeTime`
 //   Parameters: hour, minute -- a time of day.
 //   Returns:    A ClockTime whose hour member is hour and whose minute
 //               member is minute. The values are not checked.
 ClockTime makeTime(int hour, int minute)
 {
-    ClockTime placeholder = {-99, -99};
-    return placeholder;
+    ClockTime t; // create a new ClockTime object
+    t.hour = hour; // setting hour component
+    t.minute = minute; // setting minute component
+    return t; // return the ClockTime object
 }
 
 // TODO 2: isValidTime
@@ -488,7 +491,7 @@ ClockTime makeTime(int hour, int minute)
 //               otherwise.
 bool isValidTime(ClockTime t)
 {
-    return true;
+    return t.hour >= 0 && t.hour < HOURS_PER_DAY && t.minute >= 0 && t.minute < MINUTES_PER_HOUR; // making sure the time is valid
 }
 
 // TODO 3: minutesBetween
@@ -498,7 +501,9 @@ bool isValidTime(ClockTime t)
 //               are the same time.
 int minutesBetween(ClockTime from, ClockTime to)
 {
-    return -99;
+    int fromTotal = from.hour * MINUTES_PER_HOUR + from.minute; // total minutes from midnight for the from time
+    int toTotal = to.hour * MINUTES_PER_HOUR + to.minute; // total minutes from midnight for the to time
+    return toTotal - fromTotal; // return difference in minutes between the two times
 }
 
 // TODO 4: billedHours
@@ -509,7 +514,11 @@ int minutesBetween(ClockTime from, ClockTime to)
 //               minutes is 0 or negative.
 int billedHours(int minutes)
 {
-    return -99;
+    if (minutes <= 0) // if the stay is less than or equal 0
+    {
+        return 0; // return 0 if the stay is less than or equal 0
+    }
+    return (minutes + MINUTES_PER_HOUR - 1) / MINUTES_PER_HOUR; // calculating the number of hours billed, round up to the hour
 }
 
 // ---- Vehicle --------------------------------------------------------
@@ -518,7 +527,7 @@ int billedHours(int minutes)
 //   Behavior:   Initializes a placeholder vehicle: ticket 0, entered at
 //               0:00, still parked, 0 minutes parked. Must delegate to
 //               Vehicle(int, ClockTime).
-Vehicle::Vehicle()
+Vehicle::Vehicle() : Vehicle(0, makeTime(0, 0)) // initializing a placeholder vehicle
 {
 }
 
@@ -533,14 +542,20 @@ Vehicle::Vehicle()
 //               as one line on the screen and then ends the whole program
 //               with exit status 1. Must call isValidTime.
 Vehicle::Vehicle(int ticket, ClockTime entry)
+    : ticketNumber(ticket), entryTime(entry), exitClock(entry), parked(true), minutesParked(0) // initializing the vehicle with the given ticket and entry time
 {
+    if (ticket < 0 || ticket > MAX_TICKET || !isValidTime(entry)) // if the ticket is invalid
+    {
+        std::cout << "Invalid vehicle setup." << std::endl; // print error message
+        exit(1); // exit
+    }
 }
 
 // TODO 7: getTicket
 //   Returns:    The vehicle's ticket number.
 int Vehicle::getTicket()
 {
-    return -99;
+    return ticketNumber; // return the vehicle's ticket number
 }
 
 // TODO 8: isParked
@@ -548,7 +563,7 @@ int Vehicle::getTicket()
 //               checkOut; false afterward.
 bool Vehicle::isParked()
 {
-    return false;
+    return parked; // return true if the vehicle is parked, false otherwise
 }
 
 // TODO 9: checkOut(ClockTime exitTime)
@@ -563,7 +578,19 @@ bool Vehicle::isParked()
 //               more); otherwise -1.
 int Vehicle::checkOut(ClockTime exitTime)
 {
-    return -99;
+    if (!parked || !isValidTime(exitTime)) // if the vehicle is not parked or the exit time is invalid
+    {
+        return -1; // return -1 if the check-out was not successful
+    }
+    int minutes = minutesBetween(entryTime, exitTime); // calculate minutes between entry and exit times
+    if (minutes < 0) // if the exit time is earlier than the entry time
+    {
+        return -1;
+    }
+    parked = false; // mark the vehicle as no longer parked
+    exitClock = exitTime; // record the exit time
+    minutesParked = minutes; // update the minutes parked
+    return minutes; // return the minutes parked
 }
 
 // TODO 10: checkOut(int hour, int minute)
@@ -572,7 +599,7 @@ int Vehicle::checkOut(ClockTime exitTime)
 //   Returns:    The value returned by checkOut(ClockTime).
 int Vehicle::checkOut(int hour, int minute)
 {
-    return -99;
+    return checkOut(makeTime(hour, minute)); // return the value returned by checkOut(ClockTime)
 }
 
 // TODO 11: getMinutesParked
@@ -580,7 +607,7 @@ int Vehicle::checkOut(int hour, int minute)
 //               0 while the vehicle is still parked.
 int Vehicle::getMinutesParked()
 {
-    return -99;
+    return minutesParked; // return the minutes parked 
 }
 
 // TODO 12: output
@@ -595,8 +622,30 @@ int Vehicle::getMinutesParked()
 //               minute as two digits (for example 8:05 or 14:30). The
 //               line ends with a line break. Writes nothing to cout
 //               unless outs is cout.
+void Vehicle::writeTime(std::ostream& outs, ClockTime t)
+{
+    outs << t.hour << ":"; // write the hour followed by a colon
+    if (t.minute < 10) // if the minute is less than 10, add a leading zero
+    {
+        outs << "0"; // add a leading zero if the minute is less than 10
+    }
+    outs << t.minute; // write the minute as two digits
+}
 void Vehicle::output(std::ostream& outs)
 {
+    outs << "Ticket " << ticketNumber << ": in "; // write the ticket number and entry time
+    writeTime(outs, entryTime); // write the entry time
+    if (parked) // if the vehicle is parked
+    {
+        outs << ", parked"; // write ", parked" if the vehicle is parked
+    }
+    else
+    {
+        outs << ", out "; // write ", out" if the vehicle has checked out
+        writeTime(outs, exitClock); // write the exit time
+        outs << " (" << minutesParked << " min)"; // write the minutes parked
+    }
+    outs << std::endl; // write a line break at the end of the line
 }
 
 // ---- Car ------------------------------------------------------------
@@ -604,7 +653,7 @@ void Vehicle::output(std::ostream& outs)
 // TODO 13: Car default constructor
 //   Behavior:   Initializes a placeholder car, as Vehicle(), that is not
 //               electric.
-Car::Car()
+Car::Car() : Vehicle(), electricCar(false) // initialize a non-electric car
 {
 }
 
@@ -612,7 +661,7 @@ Car::Car()
 //   Behavior:   Initializes a car that is not electric; ticket and entry
 //               are handled as in TODO 6. Must delegate to
 //               Car(int, ClockTime, bool).
-Car::Car(int ticket, ClockTime entry)
+Car::Car(int ticket, ClockTime entry) : Car(ticket, entry, false) // delegate to the three-argument constructor with electric set to false
 {
 }
 
@@ -621,7 +670,7 @@ Car::Car(int ticket, ClockTime entry)
 //               (handled as in TODO 6) that is electric exactly when
 //               electric is true. Must pass ticket and entry to
 //               Vehicle(int, ClockTime) in its initialization section.
-Car::Car(int ticket, ClockTime entry, bool electric)
+Car::Car(int ticket, ClockTime entry, bool electric): Vehicle(ticket, entry), electricCar(electric) // initialize the car with the given ticket, entry time, and electric status
 {
 }
 
@@ -629,7 +678,7 @@ Car::Car(int ticket, ClockTime entry, bool electric)
 //   Returns:    true if the car is electric; false otherwise.
 bool Car::isElectric()
 {
-    return false;
+    return electricCar; // return is car is electric or not
 }
 
 // TODO 17: Car::getFeeCents
@@ -641,14 +690,27 @@ bool Car::isElectric()
 //               billedHours.
 int Car::getFeeCents()
 {
-    return -99;
+    if (isParked()) // if the car is still parked
+    {
+        return 0; // return 0 if the car is still parked
+    }
+    int fee = billedHours(getMinutesParked()) * CAR_RATE_CENTS; // calculate the fee based on car rate and billed hours
+    if (fee > CAR_DAILY_MAX_CENTS) // if the calculated fee exceeds the daily maximum
+    {
+        fee = CAR_DAILY_MAX_CENTS; // cap the fee at the daily maximum
+    }
+    if (isElectric()) // if the car is electric
+    {
+        fee += CHARGING_FEE_CENTS; // add the charging fee
+    }
+    return fee; // return the calculated fee for the car
 }
 
 // ---- Motorcycle -----------------------------------------------------
 
 // TODO 18: Motorcycle default constructor
 //   Behavior:   Initializes a placeholder motorcycle, as Vehicle().
-Motorcycle::Motorcycle()
+Motorcycle::Motorcycle() : Vehicle() // initialize the motorcycle as a placeholder vehicle
 {
 }
 
@@ -656,7 +718,7 @@ Motorcycle::Motorcycle()
 //   Behavior:   Initializes a motorcycle with that ticket and entry time,
 //               handled as in TODO 6. Must pass ticket and entry to
 //               Vehicle(int, ClockTime) in its initialization section.
-Motorcycle::Motorcycle(int ticket, ClockTime entry)
+Motorcycle::Motorcycle(int ticket, ClockTime entry) : Vehicle(ticket, entry) // initialize the motorcycle with the given ticket and entry time
 {
 }
 
@@ -667,7 +729,16 @@ Motorcycle::Motorcycle(int ticket, ClockTime entry)
 //               billedHours.
 int Motorcycle::getFeeCents()
 {
-    return -99;
+    if (isParked()) // if the motorcycle is still parked
+    {
+        return 0; // return 0 if the motorcycle is still parked
+    }
+    int fee = billedHours(getMinutesParked()) * MOTORCYCLE_RATE_CENTS; // calculate the fee based on motorcycle rate and billed hours
+    if (fee > MOTORCYCLE_DAILY_MAX_CENTS) // if the calculated fee exceeds the daily maximum
+    {
+        fee = MOTORCYCLE_DAILY_MAX_CENTS; // cap the fee at the daily maximum
+    }
+    return fee; // return the calculated fee for the motorcycle
 }
 
 // ---- Bicycle --------------------------------------------------------
@@ -675,7 +746,7 @@ int Motorcycle::getFeeCents()
 // TODO 21: Bicycle default constructor
 //   Behavior:   Initializes a placeholder bicycle, as Vehicle(), with
 //               rack number 0.
-Bicycle::Bicycle()
+Bicycle::Bicycle() : Vehicle(), rackNumber(0) // initialize the bicycle as a placeholder vehicle with rack number 0
 {
 }
 
@@ -687,15 +758,20 @@ Bicycle::Bicycle()
 //               as one line on the screen and then ends the whole program
 //               with exit status 1. Must pass ticket and entry to
 //               Vehicle(int, ClockTime) in its initialization section.
-Bicycle::Bicycle(int ticket, ClockTime entry, int rack)
+Bicycle::Bicycle(int ticket, ClockTime entry, int rack) : Vehicle(ticket, entry), rackNumber(rack) // initialize the bicycle with the given ticket, entry time, and rack number
 {
+    if (rack < 1 || rack > BICYCLE_RACKS) // if the rack number is invalid
+    {
+        std::cout << "Invalid vehicle setup." << std::endl; // print error message
+        exit(1); // exit the program with error status 1
+    }
 }
 
 // TODO 23: getRack
 //   Returns:    The bicycle's rack number (0 for a placeholder).
 int Bicycle::getRack()
 {
-    return -99;
+    return rackNumber; // returns the bicycle's rack number
 }
 
 // TODO 24: Bicycle::getFeeCents
@@ -705,5 +781,14 @@ int Bicycle::getRack()
 //               hour. Must call billedHours.
 int Bicycle::getFeeCents()
 {
-    return -99;
+    if (isParked())
+    {
+        return 0; // return 0 if the bicycle is still parked
+    }
+    int paidHours = billedHours(getMinutesParked()) - BICYCLE_FREE_HOURS; // calculate the number of billed hours
+    if (paidHours < 0) // if there are no billed hours
+    {
+        paidHours = 0; // set paid hours to 0 if there are no billed hours
+    }
+    return paidHours * BICYCLE_RATE_CENTS; // calculate the fee based on the number of paid hours and the bicycle rate
 }
